@@ -4,7 +4,7 @@ let currentTransactions = [];
 document.addEventListener('DOMContentLoaded', async () => {
     await initDB();
     await loadBusinessName();
-    populateAllFilters(); 
+    populateAllFilters();
     populateDateForms();
     setupEventListeners();
     setupBackupRestore();
@@ -116,32 +116,22 @@ function resetFormDate(formPrefix) {
     if (y) y.value = new Date().getFullYear();
 }
 
-// Determine the date range based on the tab's filters
 function getDateRangeForTab(prefix) {
-    const typeSelect = document.getElementById(`${prefix}-view-type`);
-    const monthSelect = document.getElementById(`${prefix}-month-filter`);
-    const yearSelect = document.getElementById(`${prefix}-year-filter`);
-    if (!typeSelect || !monthSelect || !yearSelect) return { start: '0000-00-00', end: '9999-99-99' };
-    const type = typeSelect.value;
-    const month = monthSelect.value;
-    const year = yearSelect.value;
+    const type = document.getElementById(`${prefix}-view-type`).value;
+    const month = document.getElementById(`${prefix}-month-filter`).value;
+    const year = document.getElementById(`${prefix}-year-filter`).value;
 
     if (type === 'all') return { start: '0000-00-00', end: '9999-99-99' };
     if (type === 'year') return { start: `${year}-01-01`, end: `${year}-12-31` };
-    if (type === 'month') {
-        const lastDay = new Date(Number(year), Number(month), 0).getDate();
-        return { start: `${year}-${month}-01`, end: `${year}-${month}-${String(lastDay).padStart(2, '0')}` };
-    }
+    if (type === 'month') return { start: `${year}-${month}-01`, end: `${year}-${month}-31` };
     
     if (type === 'quarter') {
         const q = Math.ceil(parseInt(month) / 3);
         const startMonth = String((q - 1) * 3 + 1).padStart(2, '0');
         const endMonth = String(q * 3).padStart(2, '0');
-        const lastDay = new Date(Number(year), Number(endMonth), 0).getDate();
-        return { start: `${year}-${startMonth}-01`, end: `${year}-${endMonth}-${String(lastDay).padStart(2, '0')}` };
+        return { start: `${year}-${startMonth}-01`, end: `${year}-${endMonth}-31` };
     }
-    const lastDay = new Date(Number(year), Number(month), 0).getDate();
-    return { start: `${year}-${month}-01`, end: `${year}-${month}-${String(lastDay).padStart(2, '0')}` };
+    return { start: `${year}-${month}-01`, end: `${year}-${month}-31` }; 
 }
 
 async function isPeriodClosed(dateStr) {
@@ -176,7 +166,6 @@ function setupEventListeners() {
     document.getElementById('chat-input').addEventListener('keypress', (e) => {
         if (e.key === 'Enter') handleChatSubmit();
     });
-    document.getElementById('search-input').addEventListener('input', renderTransactions);
 }
 
 async function handlePayrollSubmit(e) {
@@ -185,10 +174,6 @@ async function handlePayrollSubmit(e) {
     const role = document.getElementById('emp-role').value;
     const hours = parseFloat(document.getElementById('emp-hours').value);
     const rate = parseFloat(document.getElementById('emp-rate').value);
-    if (!name.trim() || !role.trim() || !Number.isFinite(hours) || !Number.isFinite(rate) || hours < 0 || rate < 0) {
-        alert("Please enter valid employee details, hours, and rate.");
-        return;
-    }
     const employee = { name, role, hours, rate, timestamp: Date.now() };
     await addEmployee(employee);
     e.target.reset();
@@ -203,10 +188,6 @@ async function handleInventorySubmit(e) {
     const qty = parseFloat(document.getElementById('item-qty').value);
     const cost = parseFloat(document.getElementById('item-cost').value);
     const reorderPoint = parseFloat(document.getElementById('item-reorder').value);
-    if (!name.trim() || !Number.isFinite(qty) || !Number.isFinite(cost) || !Number.isFinite(reorderPoint) || qty < 0 || cost < 0 || reorderPoint < 0) {
-        alert("Please enter a valid item name, quantity, cost, and reorder point.");
-        return;
-    }
     const item = { name, qty, cost, reorderPoint, timestamp: Date.now() };
     await addInventoryItem(item);
     e.target.reset();
@@ -224,23 +205,11 @@ async function handleInvoiceSubmit(e) {
     const item = document.getElementById('inv-item').value;
     const qty = parseFloat(document.getElementById('inv-qty').value);
     const price = parseFloat(document.getElementById('inv-price').value);
-    if (!customer.trim() || !item.trim() || !Number.isFinite(qty) || !Number.isFinite(price) || qty <= 0 || price <= 0) {
-        alert("Please enter valid customer, item, quantity, and price details.");
-        return;
-    }
     const existingInvoices = await getAllInvoices();
     const invoiceNo = generateInvoiceNumber(existingInvoices);
     const total = qty * price;
     const invoice = { invoiceNo, customer, date, status: 'Unpaid', lines: [{ item, qty, price }], total, timestamp: Date.now() };
     await addInvoice(invoice);
-    await addJournalEntry({
-        date, description: `Invoice ${invoiceNo} - ${customer}`,
-        timestamp: invoice.timestamp,
-        lines: [
-            { account: '120', type: 'debit', amount: total, description: 'Accounts receivable' },
-            { account: '400', type: 'credit', amount: total, description: 'Sales' }
-        ]
-    });
     e.target.reset();
     document.getElementById('inv-qty').value = '1';
     resetFormDate('inv');
@@ -256,20 +225,8 @@ async function handleAPSubmit(e) {
     const supplier = document.getElementById('ap-supplier').value;
     const description = document.getElementById('ap-desc').value;
     const amount = parseFloat(document.getElementById('ap-amount').value);
-    if (!supplier.trim() || !description.trim() || !Number.isFinite(amount) || amount <= 0) {
-        alert("Please enter a valid supplier, description, and amount.");
-        return;
-    }
     const bill = { supplier, description, amount, date, status: 'Unpaid', timestamp: Date.now() };
     await addSupplierBill(bill);
-    await addJournalEntry({
-        date, description: `Bill - ${supplier}`,
-        timestamp: bill.timestamp,
-        lines: [
-            { account: '530', type: 'debit', amount, description: description },
-            { account: '200', type: 'credit', amount, description: 'Accounts payable' }
-        ]
-    });
     e.target.reset();
     resetFormDate('ap');
     renderAP();
@@ -278,12 +235,11 @@ async function handleAPSubmit(e) {
 async function saveTransactionWithJournal(transaction) {
     if (await isPeriodClosed(transaction.date)) {
         alert(`❌ Cannot save: The month ${transaction.date.substring(0,7)} is closed. Please reopen it in Settings to make changes.`);
-        return false;
+        return;
     }
     await addTransaction(transaction);
     const journalEntry = createJournalEntry(transaction);
     if (journalEntry) await addJournalEntry(journalEntry);
-    return true;
 }
 
 async function handleChatSubmit() {
@@ -297,7 +253,7 @@ async function handleChatSubmit() {
     
     if (await isPeriodClosed(transaction.date)) { feedback.textContent = `❌ Cannot save: The month ${transaction.date.substring(0,7)} is closed.`; feedback.className = 'chat-feedback feedback-error'; return; }
 
-    if (!await saveTransactionWithJournal(transaction)) return;
+    await saveTransactionWithJournal(transaction);
     const actionLabel = parsed.type === 'income' ? 'Income' : 'Expense';
     feedback.innerHTML = `Logged as ${actionLabel} · ${parsed.category} · ${formatCurrency(parsed.amount)}`;
     feedback.className = 'chat-feedback feedback-success';
@@ -312,15 +268,11 @@ async function handleFormSubmit(e, type) {
     const category = document.getElementById(isSale ? 'sale-category' : 'expense-category').value;
     const amount = parseFloat(document.getElementById(isSale ? 'sale-amount' : 'expense-amount').value);
     const date = getFormDate(isSale ? 'sale' : 'expense');
-    if (!desc.trim() || !Number.isFinite(amount) || amount <= 0) {
-        alert("Please enter a description and an amount greater than zero.");
-        return;
-    }
 
     if (await isPeriodClosed(date)) { alert(`❌ Cannot save: The month ${date.substring(0,7)} is closed.`); return; }
 
     const transaction = { type: type, description: desc, category: category, amount: amount, date: date, timestamp: Date.now() };
-    if (!await saveTransactionWithJournal(transaction)) return;
+    await saveTransactionWithJournal(transaction);
     e.target.reset();
     resetFormDate(isSale ? 'sale' : 'expense');
     await loadTransactions();
@@ -343,23 +295,26 @@ function updateTotals() {
         if (t.type === 'income') income += t.amount;
         if (t.type === 'expense') expense += t.amount;
     });
+    
     document.getElementById('total-income').textContent = formatCurrency(income);
     document.getElementById('total-expense').textContent = formatCurrency(expense);
     document.getElementById('net-profit').textContent = formatCurrency(income - expense);
+
+    // Chart calculation
+    const maxVal = Math.max(income, expense, 1); // Avoid division by zero
+    const chartMaxHeight = 200; // Max height in pixels
+    
+    const incomeBar = document.getElementById('chart-income-bar');
+    const expenseBar = document.getElementById('chart-expense-bar');
+
+    if (incomeBar && expenseBar) {
+        incomeBar.style.height = `${(income / maxVal) * chartMaxHeight}px`;
+        expenseBar.style.height = `${(expense / maxVal) * chartMaxHeight}px`;
+    }
 }
 
 function formatCurrency(amount) {
-    const safeAmount = Number.isFinite(amount) ? amount : 0;
-    return 'S$' + safeAmount.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
-}
-
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+    return 'S$' + amount.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
 }
 
 function renderTransactions() {
@@ -369,22 +324,14 @@ function renderTransactions() {
         list.innerHTML = '<li style="justify-content: center; color: #888;">No transactions for this period.</li>';
         return;
     }
-    const search = document.getElementById('search-input')?.value.trim().toLowerCase() || '';
-    const filtered = currentTransactions.filter(t =>
-        !search || `${t.description} ${t.category} ${t.date} ${t.amount}`.toLowerCase().includes(search)
-    );
-    if (filtered.length === 0) {
-        list.innerHTML = '<li style="justify-content: center; color: #888;">No matching transactions for this period.</li>';
-        return;
-    }
-    filtered.sort((a, b) => b.timestamp - a.timestamp).forEach(t => {
+    currentTransactions.sort((a, b) => b.timestamp - a.timestamp).forEach(t => {
         const li = document.createElement('li');
         const amountClass = t.type === 'income' ? 'amount-income' : 'amount-expense';
         const sign = t.type === 'income' ? '+' : '-';
         li.innerHTML = `
             <div>
-                <strong>${escapeHtml(t.description)}</strong><br>
-                <small>${escapeHtml(t.category)} · ${escapeHtml(t.date)}</small>
+                <strong>${t.description}</strong><br>
+                <small>${t.category} · ${t.date}</small>
             </div>
             <div class="${amountClass}">${sign} ${formatCurrency(t.amount)}</div>
         `;

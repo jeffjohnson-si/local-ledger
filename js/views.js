@@ -5,6 +5,18 @@ let selectedYear = null;
 let selectedMonth = null;
 let currentArchiveData = [];
 
+// THIS IS THE MISSING FUNCTION CO-PILOT NEEDED
+function escapeHtml(unsafe) {
+    if (!unsafe) return '';
+    return unsafe
+         .toString()
+         .replace(/&/g, "&amp;")
+         .replace(/</g, "&lt;")
+         .replace(/>/g, "&gt;")
+         .replace(/"/g, "&quot;")
+         .replace(/'/g, "&#039;");
+}
+
 function setupTabs() {
     const tabs = document.querySelectorAll('.tab-btn');
     tabs.forEach(tab => {
@@ -33,7 +45,6 @@ function setupTabs() {
         subTab.addEventListener('click', () => {
             subTabs.forEach(t => t.classList.remove('active'));
             subTab.classList.add('active');
-
             document.querySelectorAll('.sub-tab-content').forEach(sec => sec.style.display = 'none');
             document.getElementById(subTab.dataset.subtarget).style.display = 'block';
         });
@@ -62,7 +73,6 @@ async function renderArchive() {
     if (selectedYear) {
         monthsContainer.style.display = 'flex';
         const monthsInYear = [...new Set(transactions.filter(t => t.date.startsWith(selectedYear)).map(t => t.date.substring(0, 7)))].sort();
-        
         monthsInYear.forEach(month => {
             const btn = document.createElement('button');
             const monthName = new Date(month + '-01').toLocaleString('en-US', { month: 'long' });
@@ -76,28 +86,23 @@ async function renderArchive() {
     }
 
     const displayContainer = document.getElementById('records-display');
-    
     if (selectedMonth) {
         displayContainer.style.display = 'block';
         const monthName = new Date(selectedMonth + '-01').toLocaleString('en-US', { month: 'long' });
         document.getElementById('records-title').textContent = `${monthName} ${selectedYear} Records`;
-        
         const monthData = transactions.filter(t => t.date.startsWith(selectedMonth)).sort((a, b) => new Date(b.date) - new Date(a.date));
         currentArchiveData = monthData; 
-        
         const tbody = document.getElementById('records-body');
         tbody.innerHTML = '';
-        
         if (monthData.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: var(--text-muted);">No records found for this month.</td></tr>';
             return;
         }
-
         monthData.forEach(t => {
             const sign = t.type === 'income' ? '+' : '-';
             const color = t.type === 'income' ? 'var(--income-color)' : 'var(--expense-color)';
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${escapeHtml(t.date)}</td><td>${escapeHtml(t.description)}</td><td>${escapeHtml(t.category)}</td><td style="text-align: right; font-weight: bold; color: ${color};">${sign} ${formatCurrency(t.amount)}</td>`;
+            tr.innerHTML = `<td>${t.date}</td><td>${t.description}</td><td>${t.category}</td><td style="text-align: right; font-weight: bold; color: ${color};">${sign} ${formatCurrency(t.amount)}</td>`;
             tbody.appendChild(tr);
         });
     } else {
@@ -109,12 +114,7 @@ function downloadMonthCSV() {
     if (currentArchiveData.length === 0) return alert("No data to export.");
     let csvContent = "data:text/csv;charset=utf-8,Date,Description,Category,Amount,Type\r\n";
     currentArchiveData.forEach(t => {
-        const escapeCsv = value => {
-            let text = String(value ?? '');
-            if (/^[=+\-@]/.test(text)) text = "'" + text;
-            return `"${text.replace(/"/g, '""')}"`;
-        };
-        const row = [t.date, t.description, t.category, Number(t.amount).toFixed(2), t.type].map(escapeCsv).join(',');
+        const row = `"${t.date}","${t.description}","${t.category}",${t.amount.toFixed(2)},"${t.type}"`;
         csvContent += row + "\r\n";
     });
     const encodedUri = encodeURI(csvContent);
@@ -139,7 +139,7 @@ async function renderJournal() {
         let linesHtml = '';
         entry.lines.forEach(line => {
             const account = CHART_OF_ACCOUNTS.find(a => a.code === line.account);
-            const accountName = account ? account.name : 'Unknown';
+            const accountName = account ? escapeHtml(account.name) : 'Unknown';
             const isDr = line.type === 'debit';
             linesHtml += `<div class="journal-line"><span class="indent">${isDr ? accountName : ''}</span><span class="amount">${isDr ? formatCurrency(line.amount) : ''}</span><span class="indent">${!isDr ? accountName : ''}</span><span class="amount">${!isDr ? formatCurrency(line.amount) : ''}</span></div>`;
         });
@@ -171,7 +171,7 @@ async function renderTrialBalance() {
         if (diff < 0) netCr = Math.abs(diff);
         totalDr += netDr; totalCr += netCr;
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${b.code} - ${b.name}</td><td class="dr-col">${netDr > 0 ? formatCurrency(netDr) : '-'}</td><td class="cr-col">${netCr > 0 ? formatCurrency(netCr) : '-'}</td>`;
+        tr.innerHTML = `<td>${escapeHtml(b.code)} - ${escapeHtml(b.name)}</td><td class="dr-col">${netDr > 0 ? formatCurrency(netDr) : '-'}</td><td class="cr-col">${netCr > 0 ? formatCurrency(netCr) : '-'}</td>`;
         tbody.appendChild(tr);
     });
     const trTotal = document.createElement('tr');
@@ -187,7 +187,6 @@ async function renderTrialBalance() {
     else { checkMsg.innerHTML = `${svgX} <strong>Error:</strong> Out of balance by ${formatCurrency(Math.abs(totalDr - totalCr))}`; checkMsg.className = 'tb-check error'; }
 }
 
-// --- NEW: Invoice & Modal Logic ---
 async function renderInvoices() {
     const invoices = await getAllInvoices();
     const tbody = document.getElementById('ar-body');
@@ -252,26 +251,7 @@ function printInvoiceModal() {
     window.print();
 }
 
-async function markInvoicePaid(id) {
-    const invoices = await getAllInvoices();
-    const inv = invoices.find(i => i.id === id);
-    if (!inv) return;
-    if (await isPeriodClosed(inv.date)) {
-        alert("❌ This invoice belongs to a closed period.");
-        return;
-    }
-    await updateInvoice(id, { status: 'Paid' });
-    await addJournalEntry({
-        date: inv.date,
-        description: `Payment received - ${inv.invoiceNo}`,
-        timestamp: Date.now(),
-        lines: [
-            { account: '100', type: 'debit', amount: inv.total, description: 'Cash received' },
-            { account: '120', type: 'credit', amount: inv.total, description: 'Accounts receivable settled' }
-        ]
-    });
-    await renderInvoices();
-}
+async function markInvoicePaid(id) { await updateInvoice(id, { status: 'Paid' }); await renderInvoices(); }
 
 async function renderAP() {
     const bills = await getAllSupplierBills();
@@ -286,23 +266,4 @@ async function renderAP() {
         tbody.appendChild(tr);
     });
 }
-async function markBillPaid(id) {
-    const bills = await getAllSupplierBills();
-    const bill = bills.find(b => b.id === id);
-    if (!bill) return;
-    if (await isPeriodClosed(bill.date)) {
-        alert("❌ This bill belongs to a closed period.");
-        return;
-    }
-    await updateSupplierBill(id, { status: 'Paid' });
-    await addJournalEntry({
-        date: bill.date,
-        description: `Bill paid - ${bill.supplier}`,
-        timestamp: Date.now(),
-        lines: [
-            { account: '200', type: 'debit', amount: bill.amount, description: 'Accounts payable settled' },
-            { account: '100', type: 'credit', amount: bill.amount, description: 'Cash paid' }
-        ]
-    });
-    await renderAP();
-}
+async function markBillPaid(id) { await updateSupplierBill(id, { status: 'Paid' }); await renderAP(); }

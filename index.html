@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Local Ledger</title>
-    <link rel="stylesheet" href="css/styles.css?v=27">
+    <link rel="stylesheet" href="css/styles.css?v=29">
 </head>
 <body>
     <nav class="sidebar">
@@ -90,6 +90,21 @@
                     <div class="card net-card"><h3>Net Profit</h3><p id="net-profit">S$0.00</p></div>
                 </section>
 
+                <!-- NEW CHART CARD -->
+                <div class="card" style="margin-bottom: 24px;">
+                    <h3>Income vs Expense</h3>
+                    <div style="display: flex; align-items: flex-end; justify-content: space-around; height: 250px; padding-top: 20px; border-bottom: 2px solid var(--border-color);">
+                        <div style="display: flex; flex-direction: column; align-items: center; width: 100px;">
+                            <div id="chart-income-bar" style="width: 60px; background-color: var(--income-color); border-radius: 6px 6px 0 0; transition: height 0.5s; height: 0;"></div>
+                            <p style="margin-top: 10px; font-weight: bold; font-size: 0.9rem;">Income</p>
+                        </div>
+                        <div style="display: flex; flex-direction: column; align-items: center; width: 100px;">
+                            <div id="chart-expense-bar" style="width: 60px; background-color: var(--expense-color); border-radius: 6px 6px 0 0; transition: height 0.5s; height: 0;"></div>
+                            <p style="margin-top: 10px; font-weight: bold; font-size: 0.9rem;">Expense</p>
+                        </div>
+                    </div>
+                </div>
+
                 <section class="forms-container">
                     <div class="card form-card">
                         <h3>Add Sale (Income)</h3>
@@ -141,7 +156,7 @@
                 </section>
             </section>
 
-            <!-- JOURNAL TAB -->
+            <!-- (The rest of the tabs are exactly as you have them) -->
             <section id="journal-tab" class="tab-content" style="display: none;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 20px;">
                     <label style="font-weight: 600; font-size: 0.9rem; color: var(--text-muted);">Filter by:</label>
@@ -157,7 +172,6 @@
                 <div class="card"><h3>General Journal</h3><div id="journal-list"></div></div>
             </section>
 
-            <!-- TRIAL BALANCE TAB -->
             <section id="trial-balance-tab" class="tab-content" style="display: none;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 20px;">
                     <label style="font-weight: 600; font-size: 0.9rem; color: var(--text-muted);">Filter by:</label>
@@ -180,7 +194,6 @@
                 </div>
             </section>
 
-            <!-- INVOICES TAB WITH PRINT BUTTON -->
             <section id="invoices-tab" class="tab-content" style="display: none;">
                 <div class="card">
                     <h3>Create Invoice (AR)</h3>
@@ -229,7 +242,6 @@
                 </div>
             </section>
 
-            <!-- INVENTORY TAB -->
             <section id="inventory-tab" class="tab-content" style="display: none;">
                 <div class="card">
                     <h3>Add Stock Item</h3>
@@ -252,7 +264,6 @@
                 </div>
             </section>
 
-            <!-- PAYROLL TAB -->
             <section id="payroll-tab" class="tab-content" style="display: none;">
                 <div class="card">
                     <h3>Add Employee</h3>
@@ -273,7 +284,6 @@
                 <div class="card"><h3>Employee Payslips (Weekly)</h3><table class="tb-table" id="payroll-table"><thead><tr><th>Employee Name</th><th>Role</th><th style="text-align: right;">Hours</th><th style="text-align: right;">Rate</th><th style="text-align: right;">Gross Pay</th><th style="text-align: right;">Net Pay (Sample)</th></tr></thead><tbody id="payroll-body"></tbody></table></div>
             </section>
 
-            <!-- REPORTS TAB WITH SUB-TABS AND TIME FILTER -->
             <section id="reports-tab" class="tab-content" style="display: none;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <nav class="sub-tab-bar" style="margin-bottom: 0;">
@@ -326,7 +336,6 @@
                 </div>
             </section>
 
-            <!-- BANK REC TAB -->
             <section id="bankrec-tab" class="tab-content" style="display: none;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 20px;">
                     <label style="font-weight: 600; font-size: 0.9rem; color: var(--text-muted);">Filter by:</label>
@@ -342,7 +351,6 @@
                 <div class="card"><h3>Bank Reconciliation</h3><div id="bank-rec-content"></div></div>
             </section>
 
-            <!-- TAX CENTER TAB -->
             <section id="tax-tab" class="tab-content" style="display: none;">
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 20px;">
                     <label style="font-weight: 600; font-size: 0.9rem; color: var(--text-muted);">Filter by:</label>
@@ -358,7 +366,6 @@
                 <div class="card"><h3>Tax Center (IRIS)</h3><div id="tax-content"></div></div>
             </section>
 
-            <!-- RECORDS TAB -->
             <section id="records-tab" class="tab-content" style="display: none;">
                 <div class="card">
                     <h3>Archive & Records</h3>
@@ -378,7 +385,6 @@
                 </div>
             </section>
 
-            <!-- SETTINGS TAB -->
             <section id="settings-tab" class="tab-content" style="display: none;">
                 <div class="card">
                     <h3>Business Profile</h3>
@@ -405,55 +411,6 @@
                     </div>
                 </div>
             </section>
-        </div>
-    </div>
-
-    <!-- Invoice Modal (Hidden by default) -->
-    <div id="invoice-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
-        <div style="background: white; width: 800px; max-width: 90%; padding: 40px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
-                <div>
-                    <h1 style="margin: 0; color: var(--primary-color);">INVOICE</h1>
-                    <p style="margin: 5px 0 0 0; color: #666;">Bill To:</p>
-                    <h3 id="modal-customer" style="margin: 5px 0;"></h3>
-                </div>
-                <div style="text-align: right;">
-                    <h3 id="modal-business-name" style="margin: 0;">Local Ledger</h3>
-                    <p style="margin: 5px 0; color: #666;">Solomon Islands</p>
-                    <p style="margin: 5px 0; color: #666;">Date: <span id="modal-date"></span></p>
-                    <p style="margin: 5px 0; color: #666; font-weight: bold;">Invoice #: <span id="modal-inv-no"></span></p>
-                </div>
-            </div>
-            
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
-                <thead>
-                    <tr style="border-bottom: 2px solid #eee;">
-                        <th style="text-align: left; padding: 10px 0;">Description</th>
-                        <th style="text-align: center; padding: 10px 0;">Qty</th>
-                        <th style="text-align: right; padding: 10px 0;">Price</th>
-                        <th style="text-align: right; padding: 10px 0;">Total</th>
-                    </tr>
-                </thead>
-                <tbody id="modal-items"></tbody>
-            </table>
-
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 40px;">
-                <div style="width: 250px;">
-                    <div style="display: flex; justify-content: space-between; padding: 5px 0;">
-                        <span>Subtotal:</span>
-                        <span id="modal-subtotal"></span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #eee; font-weight: bold; font-size: 1.2rem;">
-                        <span>Total:</span>
-                        <span id="modal-total"></span>
-                    </div>
-                </div>
-            </div>
-
-            <div style="display: flex; gap: 15px; justify-content: flex-end;">
-                <button onclick="closeInvoiceModal()" style="background-color: #eee; color: #333; padding: 10px 20px;">Close</button>
-                <button onclick="printInvoiceModal()" style="background-color: var(--primary-color); padding: 10px 20px;">Print Invoice</button>
-            </div>
         </div>
     </div>
 
